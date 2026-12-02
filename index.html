@@ -248,11 +248,11 @@ function annotateRT(){
       if(v.pat !== undefined){
         if(v.pat !== patId) continue; // vehicle's own trip pattern must equal this service's pattern
         j = v.seq - 1;
-        if(j < 0 || j > target) continue;
+        if(j < 0 || j >= target) continue; // already at/passed this stop: hide, show the next bus instead
         if(pat[j] !== v.pole) continue; // position/sequence inconsistency
       }else{
         j = pat.indexOf(v.pole);
-        if(j < 0 || j > target) continue;
+        if(j < 0 || j >= target) continue;
         if(pat[v.seq - 1] !== undefined && pat[v.seq - 1] !== v.pole) continue;
       }
       const away = target - j;
@@ -261,8 +261,7 @@ function annotateRT(){
     if(!best){ el.textContent = ''; return; }
     const nm = DATA.rt.pnm[best.pole];
     // count like the real bus-stop approach signs: leaving the previous stop shows 0
-    el.textContent = best.away === 0 ? '🚌 このバス停に来ています'
-      : '🚌 あと' + (best.away - 1) + '停（' + nm + 'を発車）';
+    el.textContent = '🚌 あと' + (best.away - 1) + '停（' + nm + 'を発車）';
   });
 }
 locate();
