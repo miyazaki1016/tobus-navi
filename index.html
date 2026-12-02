@@ -260,8 +260,9 @@ function annotateRT(){
     }
     if(!best){ el.textContent = ''; return; }
     const nm = DATA.rt.pnm[best.pole];
+    // count like the real bus-stop approach signs: leaving the previous stop shows 0
     el.textContent = best.away === 0 ? '🚌 このバス停に来ています'
-      : '🚌 あと' + best.away + '停（' + nm + 'を発車）';
+      : '🚌 あと' + (best.away - 1) + '停（' + nm + 'を発車）';
   });
 }
 locate();
