@@ -49,6 +49,12 @@
   .dbus{ margin:5px 0 5px 32px; font-size:13.5px; color:var(--bus); }
   .dbus.gone{ color:var(--sub); }
   .gmap{ display:inline-block; margin-top:10px; font-size:13.5px; color:#7db4ff; text-decoration:none; border:1px solid var(--line); padding:7px 12px; border-radius:9px; }
+  .qwrap{ position:relative; flex:1; display:flex; min-width:0; }
+  .qwrap input{ flex:1; }
+  #suggest{ position:absolute; top:calc(100% + 6px); left:0; right:0; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; z-index:30; display:none; box-shadow:0 10px 28px rgba(0,0,0,.5); }
+  .sg-item{ padding:11px 12px; font-size:14.5px; border-bottom:1px solid #232c3b; cursor:pointer; }
+  .sg-item:last-child{ border-bottom:none; }
+  .sg-item:active{ background:#1d2635; }
   .note{ font-size:11.5px; color:var(--sub); line-height:1.7; padding:4px 4px 0; }
   .empty{ color:var(--sub); font-size:14px; padding:24px 6px; line-height:1.8; }
 </style>
@@ -59,7 +65,7 @@
   <div class="status" id="status">現在地を取得しています…</div>
   <div class="row">
     <button id="relocate">📍 現在地</button>
-    <input id="q" type="search" placeholder="バス停名で検索（例：木場駅前）">
+    <div class="qwrap"><input id="q" type="search" placeholder="バス停名で検索（例：木場駅前）" autocomplete="off"><div id="suggest"></div></div>
   </div>
 </header>
 <main id="list"></main>
@@ -195,11 +201,44 @@ function locate(){
     { enableHighAccuracy:true, timeout:10000 });
 }
 document.getElementById('relocate').addEventListener('click', locate);
-document.getElementById('q').addEventListener('change', e => {
-  const q = e.target.value.trim(); if(!q) return;
-  const hit = DATA.stations.find(s => s.n.includes(q));
-  if(hit) setOrigin(hit.la, hit.lo, '「'+hit.n+'」付近');
-  else document.getElementById('status').textContent='「'+q+'」というバス停は見つかりませんでした';
+const qInput = document.getElementById('q');
+const suggestEl = document.getElementById('suggest');
+function hideSuggest(){ suggestEl.style.display = 'none'; suggestEl.innerHTML = ''; }
+function showSuggest(){
+  const q = qInput.value.trim();
+  if(!q){ hideSuggest(); return; }
+  const pre = [], inc = [];
+  DATA.stations.forEach((s, i) => {
+    if(s.n.startsWith(q)){ if(pre.length < 8) pre.push(i); }
+    else if(s.n.includes(q)){ if(inc.length < 8) inc.push(i); }
+  });
+  const top = pre.concat(inc).slice(0, 8);
+  if(!top.length){ hideSuggest(); return; }
+  suggestEl.innerHTML = top.map(i => '<div class="sg-item" data-i="' + i + '">' + DATA.stations[i].n + '</div>').join('');
+  suggestEl.style.display = 'block';
+}
+function pickStation(i){
+  const hit = DATA.stations[i];
+  if(!hit) return;
+  setOrigin(hit.la, hit.lo, '「' + hit.n + '」付近');
+  qInput.value = hit.n;
+  hideSuggest();
+  qInput.blur();
+}
+qInput.addEventListener('input', showSuggest);
+qInput.addEventListener('focus', showSuggest);
+suggestEl.addEventListener('click', e => {
+  const item = e.target.closest('.sg-item');
+  if(item) pickStation(+item.dataset.i);
+});
+document.addEventListener('click', e => { if(!e.target.closest('.qwrap')) hideSuggest(); });
+qInput.addEventListener('keydown', e => {
+  if(e.key !== 'Enter') return;
+  const q = qInput.value.trim(); if(!q) return;
+  const idx = DATA.stations.findIndex(s => s.n.startsWith(q));
+  const idx2 = idx >= 0 ? idx : DATA.stations.findIndex(s => s.n.includes(q));
+  if(idx2 >= 0) pickStation(idx2);
+  else document.getElementById('status').textContent = '「' + q + '」というバス停は見つかりませんでした';
 });
 // ---- realtime layer (ODPT GTFS-RT, Toei custom field layout) ----
 const RT_URL = 'https://api-public.odpt.org/api/v4/gtfs/realtime/ToeiBus';
