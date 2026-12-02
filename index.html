@@ -30,6 +30,10 @@
   .after{ font-size:12px; color:var(--sub); width:100%; text-align:right; margin-top:1px; }
   .rtline{ width:100%; font-size:12.5px; color:var(--bus); text-align:right; }
   .rtline:not(:empty){ margin-top:2px; }
+  .dirdiv{ display:flex; align-items:center; gap:8px; margin:11px 0 1px; color:var(--acc); font-size:12px; }
+  .dirdiv::before, .dirdiv::after{ content:''; flex:1; border-top:1px solid var(--line); }
+  .dirdiv span{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:85%; }
+  .dirdiv + .svc{ border-top:none; margin-top:2px; }
   .gmap{ display:inline-block; margin-top:10px; font-size:13.5px; color:#7db4ff; text-decoration:none; border:1px solid var(--line); padding:7px 12px; border-radius:9px; }
   .note{ font-size:11.5px; color:var(--sub); line-height:1.7; padding:4px 4px 0; }
   .empty{ color:var(--sub); font-size:14px; padding:24px 6px; line-height:1.8; }
@@ -105,20 +109,40 @@ function render(){
   if(!picked.length){ list.innerHTML = '<div class="empty">近くに都バスのバス停が見つかりませんでした。</div>'; return; }
   list.innerHTML = picked.map(({s, i, d}) => {
     const walk = Math.max(1, Math.round(d/75));
-    const svcs = s.s.map(svc => {
+    const rows = s.s.map(svc => {
       const nd = nextDeps(svc, now);
       const color = DATA.colors[svc[0]];
       const chip = '<span class="chip"'+(color?' style="background:#'+color+'"':'')+'>'+svc[0]+'</span>';
       const rtdiv = '<div class="rtline" data-rk="'+i+'|'+svc[0]+'|'+svc[1]+'"></div>';
-      if(!nd.list.length) return '<div class="svc">'+chip+'<span class="head">'+svc[1]+' 行き</span><span class="next"><span class="mins">運行なし</span></span>'+rtdiv+'</div>';
-      const first = nd.list[0];
-      const mins = nd.tomorrow ? null : Math.floor(first - now);
-      const big = nd.tomorrow ? '明日 '+fmtT(first) : fmtT(first);
-      const minsTxt = nd.tomorrow ? '本日分は終了' : (mins<=0 ? 'まもなく' : 'あと'+mins+'分');
-      const after = nd.list.slice(1).map(fmtT).join(' ・ ');
-      return '<div class="svc">'+chip+'<span class="head">'+svc[1]+' 行き</span>'+
-        '<span class="next"><b>'+big+'</b><span class="mins">'+minsTxt+'</span></span>'+
-        (after ? '<span class="after">つぎ '+after+'</span>' : '')+rtdiv+'</div>';
+      let html;
+      if(!nd.list.length) html = '<div class="svc">'+chip+'<span class="head">'+svc[1]+' 行き</span><span class="next"><span class="mins">運行なし</span></span>'+rtdiv+'</div>';
+      else {
+        const first = nd.list[0];
+        const mins = nd.tomorrow ? null : Math.floor(first - now);
+        const big = nd.tomorrow ? '明日 '+fmtT(first) : fmtT(first);
+        const minsTxt = nd.tomorrow ? '本日分は終了' : (mins<=0 ? 'まもなく' : 'あと'+mins+'分');
+        const after = nd.list.slice(1).map(fmtT).join(' ・ ');
+        html = '<div class="svc">'+chip+'<span class="head">'+svc[1]+' 行き</span>'+
+          '<span class="next"><b>'+big+'</b><span class="mins">'+minsTxt+'</span></span>'+
+          (after ? '<span class="after">つぎ '+after+'</span>' : '')+rtdiv+'</div>';
+      }
+      const key = (!nd.list.length || nd.tomorrow) ? Infinity : nd.list[0];
+      const rti = (DATA.rt.svc[i] || {})[svc[0]+'|'+svc[1]];
+      return { html, key, dir: rti ? rti[0] : -1, head: svc[1] };
+    });
+    // group rows by direction (up/down); divider labeled with the group's destinations
+    const groups = [];
+    for(const r of rows){
+      let g = groups.find(g => g.dir === r.dir);
+      if(!g){ g = { dir: r.dir, items: [], heads: [] }; groups.push(g); }
+      g.items.push(r);
+      if(!g.heads.includes(r.head)) g.heads.push(r.head);
+    }
+    for(const g of groups) g.items.sort((a, b) => a.key - b.key);
+    groups.sort((a, b) => Math.min(...a.items.map(r => r.key)) - Math.min(...b.items.map(r => r.key)));
+    const svcs = groups.map(g => {
+      const label = g.dir < 0 ? 'その他' : g.heads.join('・') + ' 方面';
+      return (groups.length > 1 ? '<div class="dirdiv"><span>' + label + '</span></div>' : '') + g.items.map(r => r.html).join('');
     }).join('');
     const g = 'https://www.google.com/maps/dir/?api=1&destination='+s.la+','+s.lo+'&travelmode=walking';
     return '<div class="card"><div class="card-top"><span class="sname">'+s.n+'</span>'+
