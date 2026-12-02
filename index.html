@@ -47,11 +47,6 @@
     <button id="relocate">📍 現在地</button>
     <input id="q" type="search" placeholder="バス停名で検索（例：木場駅前）">
   </div>
-  <div class="row" id="samples">
-    <button data-la="35.6718" data-lo="139.8056">木場駅で試す</button>
-    <button data-la="35.6812" data-lo="139.7671">東京駅で試す</button>
-    <button data-la="35.6595" data-lo="139.7005">渋谷駅で試す</button>
-  </div>
 </header>
 <main id="list"></main>
 <div class="note" style="max-width:640px;margin:0 auto;padding:0 16px 34px">
@@ -179,8 +174,6 @@ function locate(){
     { enableHighAccuracy:true, timeout:10000 });
 }
 document.getElementById('relocate').addEventListener('click', locate);
-document.querySelectorAll('#samples button').forEach(b => b.addEventListener('click', () =>
-  setOrigin(parseFloat(b.dataset.la), parseFloat(b.dataset.lo), b.textContent.replace('で試す',''))));
 document.getElementById('q').addEventListener('change', e => {
   const q = e.target.value.trim(); if(!q) return;
   const hit = DATA.stations.find(s => s.n.includes(q));
